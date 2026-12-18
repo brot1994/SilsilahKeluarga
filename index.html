@@ -22,7 +22,7 @@ header{background:var(--top);color:#fff;padding:12px 16px;display:flex;flex-wrap
 h1{font-size:24px;line-height:1.1;margin:0;font-weight:750;flex:1 1 100%}h1 small{display:block;font-size:14px;font-weight:400;opacity:.85;margin-top:4px}
 h1{font-size:18px}.fam{display:inline-flex;flex-wrap:wrap;gap:4px;background:#0003;border-radius:13px;padding:4px}header .fam button{font-weight:750;background:none}header .fam select{min-height:44px;border:0;border-radius:10px;background:none;color:#fff;font-weight:750;padding:0 8px;max-width:190px}header .fam select.on{background:#fff;color:#1d5138}.fam option{background:var(--card);color:var(--ink)}header .fam .on{background:#fff;color:#1d5138}h1 small{margin-left:8px}.find{position:relative;flex:1 1 200px;max-width:340px}.find input{background:#fff;color:#14291d;border-color:#fff}
 #hits{position:absolute;inset:48px 0 auto;background:var(--card);color:var(--ink);border-radius:12px;box-shadow:0 10px 30px #0005;z-index:9;max-height:50vh;overflow:auto}
-#hits button{display:block;width:100%;text-align:left;background:none;border-radius:0;padding:8px 14px}#hits small{display:block;font-weight:400;color:var(--mut)}
+#hits button{color:var(--ink);display:block;width:100%;text-align:left;background:none;border-radius:0;padding:8px 14px}#hits small{display:block;font-weight:400;color:var(--mut)}
 header button{background:#ffffff24;color:#fff}header button.on{background:#fff;color:#1d5138}header button.p{background:var(--acc);color:#2a1d00}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}
 </style>
@@ -65,7 +65,7 @@ dialog h2{margin:0 0 12px;font-size:21px}dialog label{display:block;margin:10px 
 </style>
 <aside id="panel" hidden></aside><div id="toast" role="status" hidden></div></main>
 <dialog id="dlg"></dialog><input id="file" type="file" accept="image/*" hidden>
-<script src="config.js?v=5"></script><script src="data.js?v=5"></script>
+<script src="config.js?v=6"></script><script src="data.js?v=6"></script>
 <script>
 {
 const $=i=>document.getElementById(i),KEY='silsilah-mockup-2',OLD='silsilah-mockup-1',FC=window.FIREBASE_CONFIG;
@@ -100,7 +100,8 @@ const age=p=>{if(!p.b||p.d==='Y')return null;if(p.b.length===4||p.d.length===4)r
 const ap=p=>p.b.length===4||p.d.length===4?'±':'';
 const tua=p=>!p.d&&p.b&&today()[0]-p.b.slice(0,4)>105;
 const short=p=>p.d==='Y'?(p.b?p.b.slice(0,4)+'–?':'sudah wafat'):tua(p)?'lahir '+p.b.slice(0,4):p.d?`${p.b?p.b.slice(0,4):'?'}–${p.d.slice(0,4)}`:p.b?ap(p)+age(p)+' tahun':'belum ada tgl';
-let need=new Set(),wt;const want=k=>{if(!cloud)return;need.add(k);clearTimeout(wt);wt=setTimeout(()=>{const l=[...need];need=new Set();l.forEach(k=>cloud.photo(k).then(u=>{if(!u)return;window.PHOTO[k]=u;document.querySelectorAll('[data-f]').forEach(e=>{if(e.dataset.f!==k)return;const i=new Image();i.className='ph';i.alt='';i.draggable=false;i.src=u;e.replaceWith(i)})}).catch(()=>{}))},60)};
+const ambilFoto=async k=>{for(let i=0;;i++)try{return await Promise.race([cloud.photo(k),new Promise((_,x)=>setTimeout(()=>x(new Error('lama')),15000))])}catch(e){if(i>=4)throw e;await new Promise(r=>setTimeout(r,1500*(i+1)))}};
+let need=new Set(),wt;const want=k=>{if(!cloud)return;need.add(k);clearTimeout(wt);wt=setTimeout(()=>{const l=[...need];need=new Set();l.forEach(k=>ambilFoto(k).then(u=>{if(!u)return;window.PHOTO[k]=u;document.querySelectorAll('[data-f]').forEach(e=>{if(e.dataset.f!==k)return;const i=new Image();i.className='ph';i.alt='';i.draggable=false;i.src=u;e.replaceWith(i)})}).catch(()=>{}))},60)};
 let cloud=null;
 const pic=p=>{const s=p.f&&(p.f.startsWith('data:image/')?p.f:window.PHOTO?.[p.f]);if(p.f&&!s)want(p.f);return s?`<img class="ph" src="${esc(s)}" alt="" draggable="false">`:`<span class="ph"${p.f?` data-f="${esc(p.f)}"`:''}>${esc(p.n[0]==='('?'?':p.n.split(' ').slice(0,2).map(w=>w[0]).join(''))}</span>`};
 const GEN=['Adjib & Baiti','Anak','Cucu','Cicit','Canggah','Wareng','Udheg-udheg','Gantung siwur','Gropak senthe','Debog bosok','Galih asem'];
@@ -154,7 +155,7 @@ const dariData=u=>Uint8Array.from(atob(u.split(',')[1]),c=>c.charCodeAt(0));
 function ekspor(){const rad=(n,v,t,c)=>`<label style="display:flex;gap:10px;align-items:flex-start;font-weight:400"><input type="radio" name="${n}" value="${v}"${c?' checked':''} style="width:20px;min-height:20px;margin:2px 0 0;flex:none"><span>${t}</span></label>`;
   ask('Ekspor silsilah',`<b>Siapa saja</b>${rad('s','semua',`Semua keluarga (${all().length} orang)`,1)}${rad('s','ini',`${esc(judul(ROOT))} saja (${Object.keys(G).length} orang)`)}<b>Isi</b>${rad('i','ged','Data saja (.ged)',!cloud)}${cloud?rad('i','asli','Data + semua foto, ukuran asli (.zip)',1)+rad('i','kecil','Data + semua foto, ukuran kecil (.zip), lebih cepat'):''}`,'Ekspor',async v=>{
     const er=dlg.querySelector('.err'),bt=dlg.querySelector('button.p');bt.disabled=true;
-    try{const{buatGed,Zip,namaFile}=await import('./ekspor.js?v=5'),l=all().filter(p=>v.s==='semua'||p.id in G),ikut=new Set(l.map(p=>p.id)),nm='Silsilah '+(v.s==='semua'?'Keluarga':judul(ROOT).replace('&','dan'))+' '+new Date().toLocaleDateString('sv');
+    try{const{buatGed,Zip,namaFile}=await import('./ekspor.js?v=6'),l=all().filter(p=>v.s==='semua'||p.id in G),ikut=new Set(l.map(p=>p.id)),nm='Silsilah '+(v.s==='semua'?'Keluarga':judul(ROOT).replace('&','dan'))+' '+new Date().toLocaleDateString('sv');
       if(v.i==='ged'){simpanFile(new Blob([buatGed(l,{},nm)],{type:'text/plain;charset=utf-8'}),namaFile(nm)+'.ged');toast('File .ged selesai dibuat');return''}
       const z=new Zip(),M={},pakai=new Set(),gagal=[],jalur=(d,n)=>{n=namaFile(n);let x=n,i=2;while(pakai.has((d+x).toLowerCase()))x=n+' ('+i+++')';pakai.add((d+x).toLowerCase());return d+x+'.jpg'};
       const foto=l.filter(p=>p.f);let k=0;
@@ -301,7 +302,7 @@ function start(){refresh();if(innerWidth<700)zoom(.8);center(ROOT);document.font
 if(!FC)start();
 else{window.PHOTO={};P={};$('count').textContent='Memuat silsilah…';
   const slow=setTimeout(()=>$('count').textContent='Belum tersambung. Cek internet, lalu muat ulang.',12000);
-  import('./cloud.js?v=5').then(m=>m.connect(FC,{
+  import('./cloud.js?v=6').then(m=>m.connect(FC,{
     data(list){const first=!all().length;clearTimeout(slow);
       if(!list.length){$('count').textContent='Data belum diisi.';$('world').innerHTML='<button class="p" id="awal" style="position:absolute;left:16px;top:24px;width:250px">Isi data awal (admin)</button>';$('awal').onclick=isiAwal;return}
       load(list);if(sel&&!P[sel])sel=null;first?start():refresh(sel&&unitOf(sel))},
