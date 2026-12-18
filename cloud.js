@@ -36,6 +36,16 @@ export async function connect(config,on){
     logout:()=>A.signOut(au),
     async logs(){const q=await F.getDocs(F.query(F.collection(db,'riwayat'),F.orderBy('t','desc'),F.limit(50)));
       return q.docs.map(d=>{const x=d.data();return{msg:x.msg,by:{b:'Sandi Baiti',s:'Sandi Sakimin',bs:'Admin'}[x.by]||'?',t:x.t?.toDate().toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})||'',ch:JSON.parse(x.ch)}})},
+    semua:()=>({tanggal:new Date().toISOString(),orang:structuredClone(isi)}),
+    // Gabung tiga arah: isi sekarang, data dasar waktu pengisian awal, dan data baru.
+    async perbarui(j){const J=x=>JSON.stringify(x??null),h={baru:0,ubah:0,tetap:0},b=F.writeBatch(db);
+      for(const f of['b','s','bs']){const s=await F.getDocFromServer(F.doc(db,'silsilah',f)),kini=s.data()||{},dasar=j.dasar[f]||{},n=j.orang[f]||{},hasil={...kini};
+        for(const i in n){if(!kini[i]){if(!dasar[i]){hasil[i]=n[i];h.baru++}continue}
+          const p={...kini[i]};let u=0,t=0;for(const k in n[i]){if(J(n[i][k])===J(p[k]))continue;if(J(p[k])===J(dasar[i]?.[k])||!dasar[i]&&k==='o'){p[k]=n[i][k];u=1}else t=1}
+          hasil[i]=p;h.ubah+=u;h.tetap+=t}
+        b.set(F.doc(db,'silsilah',f),hasil)}
+      b.set(F.doc(F.collection(db,'riwayat')),{t:F.serverTimestamp(),by:'bs',msg:'Data baru dipasang',ch:'[]'});
+      await b.commit();return h},
     async importData(j,lapor=()=>{}){for(const f of['b','s','bs'])if((await F.getDoc(F.doc(db,'silsilah',f))).exists())throw new Error('Data sudah pernah diisi.');
       const e=Object.entries(j.foto);for(let i=0;i<e.length;i+=50){const b=F.writeBatch(db);e.slice(i,i+50).forEach(([k,d])=>b.set(F.doc(db,'foto',k),{d}));await b.commit();lapor(Math.min(i+50,e.length),e.length)}
       const b=F.writeBatch(db);for(const f of['b','s','bs'])b.set(F.doc(db,'silsilah',f),j.orang[f]);await b.commit()}

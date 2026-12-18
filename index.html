@@ -20,13 +20,13 @@ input,textarea{width:100%;border:1.5px solid var(--line);border-radius:10px;back
 <style>
 header{background:var(--top);color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;flex:none}
 h1{font-size:24px;line-height:1.1;margin:0;font-weight:750;flex:1 1 260px}h1 small{display:block;font-size:14px;font-weight:400;opacity:.85;margin-top:4px}
-h1{font-size:18px}.fam{display:inline-flex;flex-wrap:wrap;gap:4px;background:#0003;border-radius:13px;padding:4px}header .fam button{font-weight:750;background:none}header .fam .on{background:#fff;color:#1d5138}h1 small{margin-left:8px}.find{position:relative;flex:1 1 200px;max-width:340px}.find input{background:#fff;color:#14291d;border-color:#fff}
+h1{font-size:18px}.fam{display:inline-flex;flex-wrap:wrap;gap:4px;background:#0003;border-radius:13px;padding:4px}header .fam button{font-weight:750;background:none}header .fam select{min-height:44px;border:0;border-radius:10px;background:none;color:#fff;font-weight:750;padding:0 8px;max-width:190px}header .fam select.on{background:#fff;color:#1d5138}.fam option{background:var(--card);color:var(--ink)}header .fam .on{background:#fff;color:#1d5138}h1 small{margin-left:8px}.find{position:relative;flex:1 1 200px;max-width:340px}.find input{background:#fff;color:#14291d;border-color:#fff}
 #hits{position:absolute;inset:48px 0 auto;background:var(--card);color:var(--ink);border-radius:12px;box-shadow:0 10px 30px #0005;z-index:9;max-height:50vh;overflow:auto}
 #hits button{display:block;width:100%;text-align:left;background:none;border-radius:0;padding:8px 14px}#hits small{display:block;font-weight:400;color:var(--mut)}
 header button{background:#ffffff24;color:#fff}header button.on{background:#fff;color:#1d5138}header button.p{background:var(--acc);color:#2a1d00}
 .tabs{display:flex;gap:6px;flex-wrap:wrap}
 </style>
-<header><h1><span class="fam" role="group" aria-label="Pilih keluarga"><button data-r="b0">Adjib &amp; Baiti</button><button data-r="s">Sakimin &amp; Karminah</button></span><small id="count"></small></h1>
+<header><h1><span class="fam" role="group" aria-label="Pilih keluarga"><button data-r="b0">Adjib &amp; Baiti</button><button data-r="s">Sakimin &amp; Karminah</button><button data-r="q1">Alipin &amp; Bob</button><select id="lain" aria-label="Keluarga lain"></select></span><small id="count"></small></h1>
 <div class="find"><input id="q" type="search" placeholder="Cari nama…" aria-label="Cari nama" autocomplete="off"><div id="hits" hidden></div></div>
 <div class="tabs"><button id="t-tree" class="on">Bagan</button><button id="t-list">Daftar</button><button id="t-chk">Perlu dicek</button><button id="t-log" hidden>Riwayat</button><button id="lock" class="p">Edit</button></div></header>
 <style>
@@ -72,39 +72,45 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let P={},open=new Set(['b0','s']),ROOT='b0',G={},BL=new Set(),auth='',sel=null,z=1,undo=[],gen=-1,mate=true,view='tree',pos={};
 function all(){return Object.values(P)}
 /* hak edit: 'b' = kata sandi Baiti, 's' = Sakimin, 'bs' = admin (dua-duanya) */
-const famOf=id=>(walk('b0').g[id]!==undefined?'b':'')+(walk('s').g[id]!==undefined?'s':'');
+const famOf=id=>{const a=walk('b0').g[id]!==undefined,b=walk('s').g[id]!==undefined;return(a||!b?'b':'')+(b?'s':'')};
 const can=id=>!!auth&&[...(P[id]?.fam||famOf(id))].some(c=>auth.includes(c));
-const load=a=>{P={};a.forEach((p,i)=>p.o??=i);[...a].sort((x,y)=>x.o-y.o).forEach(p=>P[p.id]=p)};
+let KI=null;const idx=()=>{if(!KI){KI={};for(const p of all())for(const x of p.pa)(KI[x]??=[]).push(p)}return KI};
+const load=a=>{KI=null;P={};a.forEach((p,i)=>p.o??=i);[...a].sort((x,y)=>x.o-y.o).forEach(p=>P[p.id]=p)};
 load(structuredClone(window.SEED||[]));
 try{const s=JSON.parse(localStorage.getItem(KEY)),o=JSON.parse(localStorage.getItem(OLD));
   if(Array.isArray(s)&&s.length){const N=P;load(s);
-    if(localStorage.getItem(KEY+'-rev')!=='2'){ /* daftar 18 Des: perbarui hanya yang belum diubah sendiri */
+    if(localStorage.getItem(KEY+'-rev')!=='3'){ /* daftar 18 Des: perbarui hanya yang belum diubah sendiri */
       const J=JSON.stringify;(window.PATCH||[]).forEach(([i,k,a,b])=>{if(P[i]&&J(P[i][k])===J(a))P[i][k]=b});
-      if(N['s4x']&&P['s4']&&!P['s4x'])P['s4x']=N['s4x'];
+      for(const i in N)if(!P[i])P[i]=N[i];
       all().forEach(p=>{p.pa=p.pa.filter(i=>P[i]);p.sp=p.sp.filter(i=>P[i])})}}
   else if(Array.isArray(o)&&o.length){ /* bawa ubahan dari mockup pertama, lalu tambahkan keluarga Sakimin */
     const N=P;load(o);all().forEach(p=>p.ex??=[]);
     Object.values(N).forEach(n=>{const p=P[n.id];if(n.id[0]==='s')P[n.id]=n;else if(p){if(!p.pa.length)p.pa=n.pa;if(!p.d)p.d=n.d;if(!p.note)p.note=n.note;if(p.n[0]==='(')p.n=n.n,p.q=n.q;if(n.id==='dl1'||n.id==='do3')p.q=n.q}});
     all().forEach(p=>{p.pa=p.pa.filter(i=>P[i])})}}catch{}
-const ROOTS={b0:'Adjib & Baiti',s:'Sakimin & Karminah'},other=()=>ROOT==='s'?'b0':'s';
+const ROOTS={b0:'Adjib & Baiti',s:'Sakimin & Karminah',q1:'Alipin & Bob'};
 
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(all()));localStorage.setItem(KEY+'-rev','2');return true}catch{return false}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(all()));localStorage.setItem(KEY+'-rev','3');return true}catch{return false}};
 const kids=id=>all().filter(p=>p.pa.includes(id));
-const unitKids=id=>{const s=new Set([id,...P[id].sp]);const k=all().filter(p=>p.pa.some(x=>s.has(x)));return k.every(p=>p.b)?k.sort((a,b)=>a.b<b.b?-1:a.b>b.b?1:0):k};
+const unitKids=id=>{const K=idx(),k=[...new Set([id,...P[id].sp].flatMap(x=>K[x]||[]))].sort((a,b)=>a.o-b.o);return k.every(p=>p.b)?k.sort((a,b)=>a.b<b.b?-1:a.b>b.b?1:0):k};
 const M=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const tgl=s=>{if(!s)return'';if(s.length===4)return s;const[y,m,d]=s.split('-');return +d+' '+M[m-1]+' '+y};
 const today=()=>{const d=new Date();return[d.getFullYear(),d.getMonth()+1,d.getDate()]};
 const age=p=>{if(!p.b)return null;if(p.b.length===4||p.d.length===4)return(p.d?+p.d.slice(0,4):today()[0])-p.b.slice(0,4);const a=p.b.split('-').map(Number),e=p.d?p.d.split('-').map(Number):today();return e[0]-a[0]-((e[1]<a[1]||(e[1]===a[1]&&e[2]<a[2]))?1:0)};
 const ap=p=>p.b.length===4||p.d.length===4?'±':'';
-const short=p=>p.d?`${p.b?p.b.slice(0,4):'?'}–${p.d.slice(0,4)}`:p.b?ap(p)+age(p)+' tahun':'belum ada tgl';
+const tua=p=>!p.d&&p.b&&today()[0]-p.b.slice(0,4)>105;
+const short=p=>tua(p)?'lahir '+p.b.slice(0,4):p.d?`${p.b?p.b.slice(0,4):'?'}–${p.d.slice(0,4)}`:p.b?ap(p)+age(p)+' tahun':'belum ada tgl';
 let need=new Set(),wt;const want=k=>{if(!cloud)return;need.add(k);clearTimeout(wt);wt=setTimeout(()=>{const l=[...need];need=new Set();l.forEach(k=>cloud.photo(k).then(u=>{if(!u)return;window.PHOTO[k]=u;document.querySelectorAll('[data-f]').forEach(e=>{if(e.dataset.f!==k)return;const i=new Image();i.className='ph';i.alt='';i.draggable=false;i.src=u;e.replaceWith(i)})}).catch(()=>{}))},60)};
 let cloud=null;
 const pic=p=>{const s=p.f&&(p.f.startsWith('data:image/')?p.f:window.PHOTO?.[p.f]);if(p.f&&!s)want(p.f);return s?`<img class="ph" src="${esc(s)}" alt="" draggable="false">`:`<span class="ph"${p.f?` data-f="${esc(p.f)}"`:''}>${esc(p.n[0]==='('?'?':p.n.split(' ').slice(0,2).map(w=>w[0]).join(''))}</span>`};
-const GEN=['Adjib & Baiti','Anak','Cucu','Cicit','Canggah','Wareng','Udheg-udheg'];
+const GEN=['Adjib & Baiti','Anak','Cucu','Cicit','Canggah','Wareng','Udheg-udheg','Gantung siwur','Gropak senthe','Debog bosok','Galih asem'];
 function walk(root){const g={},b=new Set(),w=(id,n)=>{if(b.has(id))return;b.add(id);g[id]=n;P[id].sp.forEach(s=>g[s]??=n);unitKids(id).forEach(k=>w(k.id,n+1))};w(root,0);return{g,b}}
-const inTree=(id,root)=>walk(root).b.has(id);
-function calc(){const w=walk(ROOT);G=w.g;BL=w.b;OB=walk(other());$('t-chk').textContent='Perlu dicek'}
-let OB={g:{},b:new Set()};const here=()=>all().filter(p=>p.id in G);
+function calc(){KI=null;if(!P[ROOT])ROOT='b0';const w=walk(ROOT);G=w.g;BL=w.b;TR={};for(const r in ROOTS)if(P[r])TR[r]=walk(r);
+  /* keluarga lain: leluhur teratas yang belum masuk tab utama */
+  LAIN=all().filter(p=>!p.pa.length&&!(p.id in ROOTS)&&(KI[p.id]||[]).length&&p.sp.every(x=>!P[x].pa.length&&P[x].o>=p.o)&&!Object.values(TR).some(t=>p.id in t.g)).map(p=>{const t=walk(p.id);TR[p.id]=t;return{id:p.id,n:Object.keys(t.g).length}}).sort((a,b)=>b.n-a.n)}
+let TR={},LAIN=[];
+const judul=r=>ROOTS[r]||(P[r].bani?'Bani '+P[r].bani:[r,...P[r].sp].map(i=>P[i].n).join(' & '));
+const pohonLain=id=>Object.keys(TR).filter(r=>r!==ROOT&&id in TR[r].g).sort((a,b)=>(TR[b].b.has(id)-TR[a].b.has(id))||((b in ROOTS)-(a in ROOTS)));
+const here=()=>all().filter(p=>p.id in G);
 const blood=id=>BL.has(id);
 /* ---------- bagan ---------- */
 const PW=112,UH=172,VG=74,HG=18;
@@ -117,7 +123,7 @@ function draw(anchor){
   const total=width(ROOT);
   const put=(id,x,y)=>{
     const cx=x+W[id]/2,w=uw(id),ks=unitKids(id);pos[id]={x:cx,y};maxY=Math.max(maxY,y+UH+40);
-    html+=`<div class="unit" style="left:${cx-w/2}px;top:${y}px;width:${w}px;height:${UH}px">`+[id,...P[id].sp].map(i=>{const p=P[i];return`<button class="per${blood(i)?' blood':''}${p.d?' rip':''}${sel===i?' sel':''}" data-p="${esc(i)}">${pic(p)}${OB.b.has(i)&&!blood(i)?'<i class="lnk" title="Ada di bagan keluarga lain">⇄</i>':''}<b>${esc(p.n)}</b><span>${esc(short(p))}</span></button>`}).join('')+'</div>';
+    html+=`<div class="unit" style="left:${cx-w/2}px;top:${y}px;width:${w}px;height:${UH}px">`+[id,...P[id].sp].map(i=>{const p=P[i];return`<button class="per${blood(i)?' blood':''}${p.d?' rip':''}${sel===i?' sel':''}" data-p="${esc(i)}">${pic(p)}${P[i].pa.length&&!blood(i)?'<i class="lnk" title="Punya bagan keluarga sendiri">⇄</i>':''}<b>${esc(p.n)}</b><span>${esc(short(p))}</span></button>`}).join('')+'</div>';
     if(!ks.length)return;
     const o=open.has(id);html+=`<button class="tog" data-t="${esc(id)}" aria-expanded="${o}" style="left:${cx}px;top:${y+UH-8}px">${o?'Tutup':ks.length+' anak'}</button>`;
     if(!o)return;
@@ -141,12 +147,12 @@ function reveal(id){let u=unitOf(id),a=u;while(a!==ROOT&&P[a]&&P[a].pa.length){a
 /* ---------- daftar ---------- */
 const row=(p,sub)=>`<button class="row" data-p="${esc(p.id)}">${pic(p)}<div><b>${esc(p.n)}</b><span>${esc(sub)}</span></div></button>`;
 const who=p=>p.pa.length?'Anak '+p.pa.map(i=>P[i]?.n).join(' & '):p.sp.length?'Pasangan '+P[p.sp[0]].n:'';
-let LOG=[];async function logs(b){b.innerHTML='<h2>Riwayat perubahan</h2><p>Memuat…</p>';try{LOG=await cloud.logs();b.innerHTML='<h2>Riwayat perubahan</h2><p class="sum">50 perubahan terakhir. Tombol Kembalikan memulihkan data orang itu ke keadaan sebelum perubahan.</p><div class="grid">'+LOG.map((l,i)=>`<div class="row"><div style="flex:1"><b>${esc(l.msg)}</b><span>${esc(l.t)} · ${esc(l.by)}</span></div>${l.ch.every(x=>[...x.fam].some(c=>auth.includes(c)))?`<button data-l="${i}">Kembalikan</button>`:''}</div>`).join('')+'</div>'}catch(e){b.innerHTML='<h2>Riwayat perubahan</h2><p>Riwayat tidak bisa dimuat. Cek internet, lalu coba lagi.</p>'}}
+let LOG=[];async function logs(b){b.innerHTML='<h2>Riwayat perubahan</h2><p>Memuat…</p>';try{LOG=await cloud.logs();b.innerHTML=(auth==='bs'?'<h2>Admin</h2><p style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-x="baru">Pasang data baru</button><button data-x="cadangan">Unduh cadangan</button></p>':'')+'<h2>Riwayat perubahan</h2><p class="sum">50 perubahan terakhir. Tombol Kembalikan memulihkan data orang itu ke keadaan sebelum perubahan.</p><div class="grid">'+LOG.map((l,i)=>`<div class="row"><div style="flex:1"><b>${esc(l.msg)}</b><span>${esc(l.t)} · ${esc(l.by)}</span></div>${l.ch.length&&l.ch.every(x=>[...x.fam].some(c=>auth.includes(c)))?`<button data-l="${i}">Kembalikan</button>`:''}</div>`).join('')+'</div>'}catch(e){b.innerHTML='<h2>Riwayat perubahan</h2><p>Riwayat tidak bisa dimuat. Cek internet, lalu coba lagi.</p>'}}
 function order(n){const o=[],w=(id,l)=>{if(l===n){o.push(P[id],...P[id].sp.map(x=>P[x]));return}unitKids(id).forEach(k=>w(k.id,l+1))};w(ROOT,0);return[...new Set(o)]}
 function list(){const g=G,b=$('listv').firstElementChild;
   if(view==='log'){logs(b);return}
   if(view==='chk'){const c=here().filter(p=>p.q);b.innerHTML=`<h2>${c.length} data yang perlu dicek</h2><div class="grid">${c.map(p=>row(p,p.q)).join('')}</div>`;return}
-  const C=GEN.map((t,i)=>{const a=order(i);return{t:i?t:ROOTS[ROOT],i,a,k:a.filter(p=>blood(p.id)).length}}).filter(c=>c.a.length);
+  const C=GEN.map((t,i)=>{const a=order(i);return{t:i?t:judul(ROOT),i,a,k:a.filter(p=>blood(p.id)).length}}).filter(c=>c.a.length);
   if(gen>0&&!C.some(c=>c.i===gen))gen=-1;
   const show=C.filter(c=>gen<0||c.i===gen),nx=gen===1?'menantu':gen>1?GEN[gen].toLowerCase()+' menantu':'menantu';
   const ttl=c=>c.i===0?c.t:c.t+(mate?' + '+(c.i===1?'menantu':'pasangan'):'');
@@ -156,14 +162,15 @@ function list(){const g=G,b=$('listv').firstElementChild;
 /* ---------- panel ---------- */
 function panel(){const e=$('panel');if(!sel||!P[sel]){e.hidden=true;return}
   const p=P[sel],ks=kids(sel),a=age(p),sec=(t,l)=>l.length?`<h3>${t}</h3>`+l.map(i=>row(P[i],short(P[i]))).join(''):'';
-  e.hidden=false;e.innerHTML=`<div class="hd">${pic(p)}<div><h2>${esc(p.n)}</h2><p>${p.b?'Lahir '+tgl(p.b):'Tanggal lahir belum ada'}</p>${p.d?`<p>Wafat ${tgl(p.d)}</p>`:''}${a!==null?`<p><b>${ap(p)}${a} tahun</b></p>`:''}</div><button data-a="close" aria-label="Tutup">✕</button></div>`
+  e.hidden=false;e.innerHTML=`<div class="hd">${pic(p)}<div><h2>${esc(p.n)}</h2><p>${p.b?'Lahir '+tgl(p.b):'Tanggal lahir belum ada'}</p>${p.d?`<p>Wafat ${tgl(p.d)}</p>`:''}${a!==null&&!tua(p)?`<p><b>${ap(p)}${a} tahun</b></p>`:''}</div><button data-a="close" aria-label="Tutup">✕</button></div>`
   +(p.note?`<p style="margin-top:12px;white-space:pre-wrap">${esc(p.note)}</p>`:'')+(p.q?`<div class="warn"><b>Perlu dicek.</b> ${esc(p.q)}</div>`:'')
-  +(can(sel)?`<div class="acts"><button class="p" data-a="photo">Ganti foto</button><button class="p" data-a="edit">Ubah detail</button><button data-a="kid">Tambah anak</button><button data-a="sp">Tambah pasangan</button>${p.q?'<button data-a="ok">Sudah dicek</button>':''}${!(sel in ROOTS)&&!ks.length?'<button class="x" data-a="del">Hapus</button>':''}</div>`:'<div class="acts"><button data-a="show">Lihat di bagan</button><button data-a="login">Edit data</button></div>')
-  +(sel in OB.g?`<button style="width:100%;margin-top:8px" data-a="cross">⇄ Lihat di keluarga ${esc(ROOTS[other()])}</button>`:'')+sec('Orang tua',p.pa)+sec('Pasangan',p.sp.filter(i=>!p.ex?.includes(i)))+sec('Mantan pasangan',p.sp.filter(i=>p.ex?.includes(i)))+sec(`Anak (${ks.length})`,ks.map(k=>k.id))}
-function family(r){ROOT=r;gen=-1;calc()}
-function pick(id,go){if(id&&!(id in G)){family(other());if(view!=='tree'){sel=id;refresh();return}go=true;refresh()}sel=id;panel();if(view!=='tree')return;if(go){reveal(id);draw();center(unitOf(id))}else document.querySelectorAll('.per').forEach(b=>b.classList.toggle('sel',b.dataset.p===id))}
+  +(can(sel)?`<div class="acts"><button class="p" data-a="photo">Ganti foto</button><button class="p" data-a="edit">Ubah detail</button><button data-a="kid">Tambah anak</button><button data-a="sp">Tambah pasangan</button>${p.q?'<button data-a="ok">Sudah dicek</button>':''}${!(sel in ROOTS)&&!ks.length&&!P[sel].pa.some(x=>!blood(x)&&!P[x].sp.some(blood))?'<button class="x" data-a="del">Hapus</button>':''}</div>`:'<div class="acts"><button data-a="show">Lihat di bagan</button><button data-a="login">Edit data</button></div>')
+  +pohonLain(sel).slice(0,4).map(r=>`<button style="width:100%;margin-top:8px;padding:8px 12px" data-a="cross" data-k="${esc(r)}">⇄ Lihat di ${esc(judul(r))}</button>`).join('')+sec('Orang tua',p.pa)+sec('Pasangan',p.sp.filter(i=>!p.ex?.includes(i)))+sec('Mantan pasangan',p.sp.filter(i=>p.ex?.includes(i)))+sec(`Anak (${ks.length})`,ks.map(k=>k.id))}
+function family(r){if(!r)return;ROOT=r;open.add(r);gen=-1;calc()}
+function pick(id,go){if(id&&!(id in G)){family(pohonLain(id)[0]);if(view!=='tree'){sel=id;refresh();return}go=true;refresh()}sel=id;panel();if(view!=='tree')return;if(go){reveal(id);draw();center(unitOf(id))}else document.querySelectorAll('.per').forEach(b=>b.classList.toggle('sel',b.dataset.p===id))}
 /* ---------- edit ---------- */
-function refresh(anchor){calc();document.querySelectorAll('[data-r]').forEach(b=>{b.classList.toggle('on',b.dataset.r===ROOT);b.setAttribute('aria-pressed',b.dataset.r===ROOT)});const g=Object.values(G);$('count').textContent=`${g.length} orang, ${Math.max(...g)+1} generasi`;view==='tree'?draw(anchor):list();panel()}
+function refresh(anchor){calc();document.querySelectorAll('[data-r]').forEach(b=>{b.classList.toggle('on',b.dataset.r===ROOT);b.setAttribute('aria-pressed',b.dataset.r===ROOT)});const L=$('lain'),ln=!(ROOT in ROOTS);L.hidden=!LAIN.length;L.innerHTML='<option value="">Keluarga lain…</option>'+LAIN.map(x=>`<option value="${esc(x.id)}">${esc(judul(x.id))} (${x.n})</option>`).join('');L.value=ln?ROOT:'';L.classList.toggle('on',ln);
+  const g=Object.values(G);$('count').textContent=`${ln?judul(ROOT)+': ':''}${g.length} orang, ${Math.max(...g)+1} generasi`;view==='tree'?draw(anchor):list();panel()}
 let tt;function toast(m,u){$('toast').innerHTML=`<span>${esc(m)}</span>`+(u?'<button data-u>Urungkan</button>':'');$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,6000)}
 const snap=()=>Object.fromEntries(all().map(p=>[p.id,JSON.stringify(p)]));
 /* c: [{id,a,b}] = isi sebelum dan sesudah; null = tidak ada */
@@ -192,7 +199,7 @@ function login(){const me=ROOT==='s'?'s':'b';
     if(cloud){a=await cloud.login(t,me);if(a==='net')return'Tidak bisa terhubung. Cek internet, lalu coba lagi.'}else a='';
     if(!a)return'Kata sandi salah.';setAuth(a);
     if(!a.includes(me))toast('Kata sandi ini untuk keluarga '+NAMA[a]);else toast(sel?'Mode edit aktif':'Mode edit aktif. Pilih orang yang mau diubah');return''})}
-const act={cross(){const s=sel;family(other());view='tree';tab('tree');pick(s,true)},close(){sel=null;panel();pick(null)},login,show(){const s=sel;tab('tree');pick(s,true)},
+const act={cross(k){const s=sel;family(k);view='tree';tab('tree');pick(s,true)},close(){sel=null;panel();pick(null)},login,show(){const s=sel;tab('tree');pick(s,true)},
  photo(){$('file').value='';$('file').click()},
  edit(){const id=sel;ask('Ubah detail',fields(P[id]),'Simpan',v=>bad(v)||void change('Data '+P[id].n+' disimpan',()=>Object.assign(P[id],{n:v.n.trim(),b:v.b,d:v.d,note:v.note.trim()})))},
  kid(){const p=P[sel],o=p.sp;ask('Tambah anak '+esc(p.n),fields(E)+(o.length?`<label>Orang tua satunya<select name="o" style="width:100%;min-height:44px;border-radius:10px;background:var(--bg);margin-top:4px;padding:0 10px">${o.map(i=>`<option value="${esc(i)}">${esc(P[i].n)}</option>`).join('')}<option value="">Tidak diisi</option></select></label>`:''),'Tambah',v=>bad(v)||void change(v.n.trim()+' ditambahkan',()=>{open.add(unitOf(p.id));sel=mk(v,{pa:[p.id,...(v.o?[v.o]:[])],...(p.fam?{fam:p.fam}:{})})}))},
@@ -203,9 +210,10 @@ $('file').onchange=async e=>{const f=e.target.files[0],id=sel;if(!f||!P[id])retu
 /* ---------- kejadian ---------- */
 function tab(v){view=v;$('stage').hidden=$('zoom').hidden=v!=='tree';$('listv').hidden=v==='tree';for(const[k,i]of[['tree','t-tree'],['list','t-list'],['chk','t-chk'],['log','t-log']])$(i).classList.toggle('on',k===v);refresh();$('listv').scrollTop=0}
 document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{if(b.dataset.r===ROOT)return;sel=null;family(b.dataset.r);refresh();if(view==='tree')center(ROOT);$('listv').scrollTop=0});
+$('lain').onchange=e=>{if(!e.target.value)return refresh();sel=null;family(e.target.value);refresh();if(view==='tree')center(ROOT);$('listv').scrollTop=0};
 $('t-tree').onclick=()=>tab('tree');$('t-list').onclick=()=>tab('list');$('t-chk').onclick=()=>tab('chk');$('lock').onclick=()=>auth?logout():login();$('t-log').onclick=()=>tab('log');
 let moved=0;
-document.querySelector('main').addEventListener('click',e=>{if(moved>6){moved=0;return}const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.l){const l=LOG[+d.l];revert(l.ch,'Dikembalikan: '+l.msg).then(()=>view==='log'&&list())}else if(d.g){gen=+d.g;list();$('listv').scrollTop=0}else if('m' in d){mate=!mate;list()}else if(d.a)act[d.a]();else if(d.p)pick(d.p,!!b.closest('#panel'));else if(d.t){const ks=unitKids(d.t);if(open.has(d.t)){const c=i=>{open.delete(i);unitKids(i).forEach(k=>c(k.id))};c(d.t)}else{open.add(d.t);}draw(d.t)}});
+document.querySelector('main').addEventListener('click',e=>{if(moved>6){moved=0;return}const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.x){d.x==='baru'?pasang():cadangan()}else if(d.l){const l=LOG[+d.l];revert(l.ch,'Dikembalikan: '+l.msg).then(()=>view==='log'&&list())}else if(d.g){gen=+d.g;list();$('listv').scrollTop=0}else if('m' in d){mate=!mate;list()}else if(d.a)act[d.a](d.k);else if(d.p)pick(d.p,!!b.closest('#panel'));else if(d.t){const ks=unitKids(d.t);if(open.has(d.t)){const c=i=>{open.delete(i);unitKids(i).forEach(k=>c(k.id))};c(d.t)}else{open.add(d.t);}draw(d.t)}});
 $('zi').onclick=()=>zoom(z*1.25);$('zo').onclick=()=>zoom(z/1.25);
 $('fit').onclick=()=>{const s=$('stage'),w=$('world').dataset;zoom(Math.min(1,s.clientWidth/w.w,s.clientHeight/w.h));s.scrollTo(0,0)};
 $('all').onclick=()=>{if(many()){[...open].forEach(i=>{if(i!==ROOT&&BL.has(i))open.delete(i)});draw()}else{all().forEach(p=>{if(blood(p.id)&&unitKids(p.id).length)open.add(p.id)});draw()}center(ROOT)};
@@ -219,8 +227,11 @@ $('all').onclick=()=>{if(many()){[...open].forEach(i=>{if(i!==ROOT&&BL.has(i))op
  s.addEventListener('touchmove',e=>{if(pin&&e.touches.length===2){e.preventDefault();const r=s.getBoundingClientRect(),t=e.touches;zoom(pin[1]*D(t)/pin[0],(t[0].clientX+t[1].clientX)/2-r.left,(t[0].clientY+t[1].clientY)/2-r.top)}},{passive:false});
  s.addEventListener('touchend',()=>pin=null)}
 $('q').oninput=()=>{const t=$('q').value.trim().toLowerCase(),h=$('hits');if(t.length<2){h.hidden=true;return}const r=all().filter(p=>(p.n+' '+p.note).toLowerCase().includes(t)).slice(0,12);h.hidden=false;h.innerHTML=r.length?r.map(p=>`<button data-h="${esc(p.id)}">${esc(p.n)}<small>${esc(who(p))}</small></button>`).join(''):'<p style="padding:0 14px">Nama tidak ditemukan</p>'};
-$('hits').onclick=e=>{const b=e.target.closest('[data-h]');if(!b)return;$('hits').hidden=true;$('q').value='';tab('tree');if(z<.6)z=.9;if(!(b.dataset.h in G))family(other());refresh();pick(b.dataset.h,true)};
+$('hits').onclick=e=>{const b=e.target.closest('[data-h]');if(!b)return;$('hits').hidden=true;$('q').value='';tab('tree');if(z<.6)z=.9;if(!(b.dataset.h in G))family(pohonLain(b.dataset.h)[0]);refresh();pick(b.dataset.h,true)};
 addEventListener('resize',size);
+function cadangan(){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([JSON.stringify(cloud.semua())],{type:'application/json'}));a.href=u;a.download='cadangan-silsilah-'+new Date().toLocaleDateString('sv')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+function pasang(){ask('Pasang data baru','<p>Data lama diganti dengan isi file ini. Yang sudah diubah lewat Edit tetap dipertahankan. Cadangan data lama diunduh dulu secara otomatis.</p><label>File data-baru.json<input name="j" type="file" accept=".json,application/json" required></label>','Pasang',async v=>{
+  try{const j=JSON.parse(await v.j.text());if(j.jenis!=='pembaruan')return'File ini bukan data-baru.json.';cadangan();const h=await cloud.perbarui(j);toast(`Selesai: ${h.baru} orang baru, ${h.ubah} diperbarui, ${h.tetap} editan dipertahankan`);list();return''}catch(e){console.error(e);return'Gagal: '+(e.code==='permission-denied'?'harus masuk dengan kata sandi admin.':e.message)}})}
 function isiAwal(){ask('Isi data awal','<p>Hanya dilakukan sekali, oleh admin.</p><label>Kata sandi admin<input name="s" type="password" required autocomplete="off"></label><label>File data-awal.json<input name="j" type="file" accept=".json,application/json" required></label>','Mulai isi',async v=>{
   if(!cloud)return'Belum tersambung. Tunggu sebentar.';const a=await cloud.login(v.s.trim(),'bs');if(a==='net')return'Tidak bisa terhubung.';if(a!=='bs')return'Kata sandi admin salah.';
   try{const j=JSON.parse(await v.j.text());if(!j.orang?.b||!j.foto)return'File ini bukan data-awal.json.';await cloud.importData(j,(n,t)=>{$('count').textContent=`Mengirim foto ${n} dari ${t}…`});toast('Data awal selesai diisi');return''}catch(e){console.error(e);return'Gagal: '+(e.code==='permission-denied'?'aturan Firestore belum dipasang.':e.message)}})}
