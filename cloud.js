@@ -31,7 +31,9 @@ export async function connect(config,on){
     for(const x of c){if(x.b){const v=JSON.parse(x.b);delete v.fam;isi[x.fam][x.id]=v}else delete isi[x.fam][x.id]}kirim()};
   return{
     commit:tulis,
-    async photo(k){const c=await ambil(k);if(c)return c;const s=await F.getDoc(F.doc(db,'foto',k)),u=s.data()?.d;if(u)simpan(k,u);return u},
+    async photo(k){const c=await ambil(k);if(c)return c;const u=(await F.getDoc(F.doc(db,'foto',k))).data()?.d;if(u){simpan(k,u);return u}
+      // Foto baru belum terkirim: tampilkan dulu foto lama orang itu kalau ada.
+      const l=k.replace(/_[^_]+$/,'_0');return l===k?undefined:(await F.getDoc(F.doc(db,'foto',l))).data()?.d},
     async login(t,me){for(const k of me==='bs'?['bs']:[me,me==='b'?'s':'b','bs']){try{await A.signInWithEmailAndPassword(au,AKUN[k],k==='bs'?t:t.toLowerCase()+'-silsilah');return k}catch(e){if(/network|too-many/.test(e.code))return'net'}}return''},
     logout:()=>A.signOut(au),
     async logs(){const q=await F.getDocs(F.query(F.collection(db,'riwayat'),F.orderBy('t','desc'),F.limit(50)));
