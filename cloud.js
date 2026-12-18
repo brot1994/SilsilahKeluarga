@@ -38,10 +38,12 @@ export async function connect(config,on){
       return q.docs.map(d=>{const x=d.data();return{msg:x.msg,by:{b:'Sandi Baiti',s:'Sandi Sakimin',bs:'Admin'}[x.by]||'?',t:x.t?.toDate().toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})||'',ch:JSON.parse(x.ch)}})},
     semua:()=>({tanggal:new Date().toISOString(),orang:structuredClone(isi)}),
     // Gabung tiga arah: isi sekarang, data dasar waktu pengisian awal, dan data baru.
-    async perbarui(j){const J=x=>JSON.stringify(x??null),h={baru:0,ubah:0,tetap:0},b=F.writeBatch(db);
-      for(const f of['b','s','bs']){const s=await F.getDocFromServer(F.doc(db,'silsilah',f)),kini=s.data()||{},dasar=j.dasar[f]||{},n=j.orang[f]||{},hasil={...kini};
+    async perbarui(j,lapor=()=>{}){const e=Object.entries(j.foto||{});let n=0;
+      for(let i=0;i<e.length;i+=40){const q=e.slice(i,i+40),ada=await Promise.all(q.map(([k])=>F.getDoc(F.doc(db,'foto',k)))),w=F.writeBatch(db);q.forEach(([k,d],x)=>{if(!ada[x].exists())w.set(F.doc(db,'foto',k),{d})});await w.commit();lapor(n=Math.min(i+40,e.length),e.length)}
+      const J=x=>JSON.stringify(x??null),h={baru:0,ubah:0,tetap:0,foto:e.length},b=F.writeBatch(db);
+      for(const f of['b','s','bs']){const s=await F.getDocFromServer(F.doc(db,'silsilah',f)),kini=s.data()||{},dasar=j.dasar[f]||{},dasar2=j.dasar2?.[f]||{},n=j.orang[f]||{},hasil={...kini};
         for(const i in n){if(!kini[i]){if(!dasar[i]){hasil[i]=n[i];h.baru++}continue}
-          const p={...kini[i]};let u=0,t=0;for(const k in n[i]){if(J(n[i][k])===J(p[k]))continue;if(J(p[k])===J(dasar[i]?.[k])||!dasar[i]&&k==='o'){p[k]=n[i][k];u=1}else t=1}
+          const p={...kini[i]};let u=0,t=0;for(const k in n[i]){if(J(n[i][k])===J(p[k]))continue;if([dasar,dasar2].some(D=>D[i]&&J(p[k])===J(D[i][k]))){p[k]=n[i][k];u=1}else t=1}
           hasil[i]=p;h.ubah+=u;h.tetap+=t}
         b.set(F.doc(db,'silsilah',f),hasil)}
       b.set(F.doc(F.collection(db,'riwayat')),{t:F.serverTimestamp(),by:'bs',msg:'Data baru dipasang',ch:'[]'});
