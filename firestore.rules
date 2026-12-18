@@ -25,6 +25,32 @@ service cloud.firestore {
         && request.resource.data.d is string
         && request.resource.data.d.size() < 200000;
     }
+    // Tab Media: foto tidak bisa dihapus atau ditimpa dari web.
+    function bolehMedia() {
+      return boleh('bs')
+        || get(/databases/$(database)/documents/pengaturan/media).data.terbuka == true;
+    }
+    match /pengaturan/{id} {
+      allow read: if true;
+      allow write: if admin();
+    }
+    match /media/{id} {
+      allow read: if bolehMedia();
+      allow create: if boleh('bs') && request.resource.data.th.size() < 90000;
+      allow update: if boleh('bs') && request.resource.data.diff(resource.data)
+        .affectedKeys().hasOnly(['n', 'org']);
+    }
+    match /media_isi/{id} {
+      allow get: if bolehMedia();
+      allow create: if boleh('bs');
+      allow update: if admin();
+    }
+    // File asli bisa memuat lokasi GPS, jadi selalu perlu kata sandi.
+    match /media_asli/{id} {
+      allow get: if boleh('bs');
+      allow create: if boleh('bs');
+      allow update: if admin();
+    }
     match /riwayat/{id} {
       allow read: if boleh('bs');
       allow create: if boleh('bs') && request.resource.data.ch.size() < 100000;

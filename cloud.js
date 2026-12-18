@@ -36,6 +36,23 @@ export async function connect(config,on){
     logout:()=>A.signOut(au),
     async logs(){const q=await F.getDocs(F.query(F.collection(db,'riwayat'),F.orderBy('t','desc'),F.limit(50)));
       return q.docs.map(d=>{const x=d.data();return{msg:x.msg,by:{b:'Sandi Baiti',s:'Sandi Sakimin',bs:'Admin'}[x.by]||'?',t:x.t?.toDate().toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})||'',ch:JSON.parse(x.ch)}})},
+    // ---------- media ----------
+    async media(){const q=await F.getDocs(F.collection(db,'media'));return q.docs.map(d=>({id:d.id,...d.data()}))},
+    async mediaIsi(id){const c=await ambil('m_'+id);if(c)return c;const u=(await F.getDoc(F.doc(db,'media_isi',id))).data()?.d;if(u)simpan('m_'+id,u);return u},
+    async mediaAsli(m){const b=[];for(let i=0;i<m.k;i++){const s=await F.getDoc(F.doc(db,'media_asli',m.id+'_'+i));if(!s.exists())throw new Error('Bagian foto tidak lengkap');b.push(s.data().b.toUint8Array())}return new Blob(b,{type:m.tp||'image/jpeg'})},
+    tandai:(id,v)=>batas(F.updateDoc(F.doc(db,'media',id),v)),
+    async bukaUmum(){const s=await F.getDoc(F.doc(db,'pengaturan','media'));return!!s.data()?.terbuka},
+    aturUmum:v=>batas(F.setDoc(F.doc(db,'pengaturan','media'),{terbuka:v})),
+    // Simpan satu foto: file asli utuh (dipecah), versi tampil, lalu kartu dengan gambar kecil.
+    async unggahMedia(file,sha,ada,info){const id=sha;if(ada.has(id))return null;
+      const buf=new Uint8Array(await file.arrayBuffer()),im=await createImageBitmap(new Blob([buf],{type:file.type||'image/jpeg'}));
+      const kecil=(mx,q)=>{const z=Math.min(1,mx/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*z));c.height=Math.max(1,Math.round(im.height*z));c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c.toDataURL('image/jpeg',q)};
+      let d=kecil(1400,.82);if(d.length>700000)d=kecil(1200,.7);if(d.length>700000)d=kecil(900,.6);
+      const U=900000,k=Math.ceil(buf.length/U);
+      for(let i=0;i<k;i++)await batas(F.setDoc(F.doc(db,'media_asli',id+'_'+i),{b:F.Bytes.fromUint8Array(buf.slice(i*U,(i+1)*U))}),120000);
+      await batas(F.setDoc(F.doc(db,'media_isi',id),{d}),120000);
+      const m={n:info.n||'',org:info.org||[],t:info.t||'',file:info.file||[file.name],w:im.width,h:im.height,sz:buf.length,tp:file.type||'image/jpeg',k,th:kecil(260,.72)};
+      await batas(F.setDoc(F.doc(db,'media',id),m),60000);return{id,...m}},
     semua:()=>({tanggal:new Date().toISOString(),orang:structuredClone(isi)}),
     // Gabung tiga arah: isi sekarang, data dasar waktu pengisian awal, dan data baru.
     async perbarui(j,lapor=()=>{}){const e=Object.entries(j.foto||{});let n=0;
