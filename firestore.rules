@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function email() { return request.auth != null ? request.auth.token.email : ''; }
+    function admin() { return email() == 'admin@example.com'; }
+    function boleh(f) {
+      return admin()
+        || (email() == 'baiti@example.com' && f in ['b', 'bs'])
+        || (email() == 'sakimin@example.com' && f in ['s', 'bs']);
+    }
+    // Data orang: semua boleh melihat. Kata sandi keluarga hanya bisa
+    // mengubah beberapa orang sekaligus dan menghapus satu per satu.
+    match /silsilah/{f} {
+      allow read: if true;
+      allow create: if admin();
+      allow update: if admin() || (boleh(f)
+        && request.resource.data.diff(resource.data).affectedKeys().size() <= 8
+        && request.resource.data.diff(resource.data).removedKeys().size() <= 1);
+    }
+    // Foto lama tidak pernah ditimpa atau dihapus, supaya bisa dikembalikan.
+    match /foto/{id} {
+      allow get: if true;
+      allow create: if boleh(id.split('_')[0])
+        && request.resource.data.keys().hasOnly(['d'])
+        && request.resource.data.d is string
+        && request.resource.data.d.size() < 200000;
+    }
+    match /riwayat/{id} {
+      allow read: if boleh('bs');
+      allow create: if boleh('bs') && request.resource.data.ch.size() < 100000;
+    }
+  }
+}

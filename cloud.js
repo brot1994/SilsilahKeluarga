@@ -1,0 +1,42 @@
+// Penyimpanan bersama di Firebase (Firestore + Authentication).
+const V='https://www.gstatic.com/firebasejs/10.14.1/';
+const AKUN={b:'baiti@example.com',s:'sakimin@example.com',bs:'admin@example.com'};
+const tanda=m=>Object.keys(AKUN).find(k=>AKUN[k]===m)||'';
+// Cache foto di perangkat, supaya kunjungan berikutnya tidak mengunduh ulang.
+const buka=new Promise(r=>{try{const q=indexedDB.open('silsilah-foto',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
+const ambil=async k=>{const d=await buka;return d?new Promise(r=>{const q=d.transaction('f').objectStore('f').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()}):undefined};
+const simpan=async(k,u)=>{const d=await buka;try{d?.transaction('f','readwrite').objectStore('f').put(u,k)}catch{}};
+
+export async function connect(config,on){
+  const[{initializeApp},F,A]=await Promise.all([import(V+'firebase-app.js'),import(V+'firebase-firestore.js'),import(V+'firebase-auth.js')]);
+  const app=initializeApp(config),db=F.getFirestore(app),au=A.getAuth(app);
+  if(config.emulator){F.connectFirestoreEmulator(db,'127.0.0.1',8080);A.connectAuthEmulator(au,'http://127.0.0.1:9099',{disableWarnings:true})}
+  await A.setPersistence(au,A.browserSessionPersistence);
+  const isi={};
+  const kirim=()=>{if(!['b','s','bs'].every(f=>f in isi))return;
+    const penuh=['b','s','bs'].filter(f=>Object.keys(isi[f]).length).length;if(penuh&&penuh<3)return; // menunggu bagian lain
+    const l=['b','s','bs'].flatMap(f=>Object.values(isi[f]).map(p=>({...structuredClone(p),fam:f}))),ada=new Set(l.map(p=>p.id));
+    l.forEach(p=>{p.pa=p.pa.filter(i=>ada.has(i));p.sp=p.sp.filter(i=>ada.has(i))});on.data(l)};
+  for(const f of['b','s','bs'])F.onSnapshot(F.doc(db,'silsilah',f),s=>{if(s.metadata.hasPendingWrites)return;if(!s.exists()&&s.metadata.fromCache)return;isi[f]=s.data()||{};kirim()},e=>console.error(e));
+  A.onAuthStateChanged(au,u=>{on.auth(u?tanda(u.email):'')});
+  const batas=(p,ms=15000)=>Promise.race([p,new Promise((_,x)=>setTimeout(()=>x(new Error('waktu habis')),ms))]);
+  const tulis=async(c,msg,photo)=>{
+    if(!navigator.onLine)throw new Error('offline');
+    const b=F.writeBatch(db),per={};
+    if(photo){b.set(F.doc(db,'foto',photo.k),{d:photo.u});simpan(photo.k,photo.u)}
+    for(const x of c){const v=x.b?JSON.parse(x.b):null;if(v)delete v.fam;(per[x.fam]??=[]).push(new F.FieldPath(x.id),v||F.deleteField())}
+    for(const f in per)b.update(F.doc(db,'silsilah',f),...per[f]);
+    b.set(F.doc(F.collection(db,'riwayat')),{t:F.serverTimestamp(),by:tanda(au.currentUser?.email),msg:String(msg).slice(0,200),ch:JSON.stringify(c)});
+    await batas(b.commit());
+    for(const x of c){if(x.b){const v=JSON.parse(x.b);delete v.fam;isi[x.fam][x.id]=v}else delete isi[x.fam][x.id]}kirim()};
+  return{
+    commit:tulis,
+    async photo(k){const c=await ambil(k);if(c)return c;const s=await F.getDoc(F.doc(db,'foto',k)),u=s.data()?.d;if(u)simpan(k,u);return u},
+    async login(t,me){for(const k of me==='bs'?['bs']:[me,me==='b'?'s':'b','bs']){try{await A.signInWithEmailAndPassword(au,AKUN[k],k==='bs'?t:t.toLowerCase()+'-silsilah');return k}catch(e){if(/network|too-many/.test(e.code))return'net'}}return''},
+    logout:()=>A.signOut(au),
+    async logs(){const q=await F.getDocs(F.query(F.collection(db,'riwayat'),F.orderBy('t','desc'),F.limit(50)));
+      return q.docs.map(d=>{const x=d.data();return{msg:x.msg,by:{b:'Sandi Baiti',s:'Sandi Sakimin',bs:'Admin'}[x.by]||'?',t:x.t?.toDate().toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})||'',ch:JSON.parse(x.ch)}})},
+    async importData(j,lapor=()=>{}){for(const f of['b','s','bs'])if((await F.getDoc(F.doc(db,'silsilah',f))).exists())throw new Error('Data sudah pernah diisi.');
+      const e=Object.entries(j.foto);for(let i=0;i<e.length;i+=50){const b=F.writeBatch(db);e.slice(i,i+50).forEach(([k,d])=>b.set(F.doc(db,'foto',k),{d}));await b.commit();lapor(Math.min(i+50,e.length),e.length)}
+      const b=F.writeBatch(db);for(const f of['b','s','bs'])b.set(F.doc(db,'silsilah',f),j.orang[f]);await b.commit()}
+  }}
